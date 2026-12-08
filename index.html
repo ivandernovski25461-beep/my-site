@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KINETIC — Создание сайтов на заказ</title>
+
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Иконки Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Three.js для зеркального 3D-хрома -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-pure: #000000;
+      --border-subtle: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      max-width: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      overscroll-behavior-x: none;
+      touch-action: pan-y;
+    }
+
+    body {
+      position: relative;
+      background-color: #000000;
+      color: #f5f5f7;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
+      margin: 0;
+    }
+
+    /* Тонкий фоновый холст со звездами */
+    #starfield-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      max-width: 100%;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 0;
+      will-change: transform;
+      transform: translateZ(0);
+    }
+
+    /* Фиксированный 3D холст для зеркального жидкого хрома на всю область экрана */
+    #chrome-stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      max-width: 100%;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+      will-change: transform;
+      transform: translateZ(0);
+    }
+
+    #chrome-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* Кнопка Apple Liquid Glass */
+    .liquid-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.625rem;
+      border-radius: 9999px;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(255, 255, 255, 0.04) 48%,
+        rgba(255, 255, 255, 0.02) 52%,
+        rgba(255, 255, 255, 0.09) 100%
+      );
+      backdrop-filter: blur(12px) saturate(145%);
+      -webkit-backdrop-filter: blur(12px) saturate(145%);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.55),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.14),
+        0 10px 26px -8px rgba(0, 0, 0, 0.88);
+      color: #ffffff;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.25s ease,
+                  border-color 0.25s ease;
+      overflow: hidden;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .liquid-btn::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 65%;
+      height: 100%;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.28),
+        transparent
+      );
+      transform: skewX(-25deg);
+      transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .liquid-btn:hover::before {
+      left: 145%;
+    }
+
+    .liquid-btn:hover {
+      transform: translateY(-2px) scale(1.015);
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow:
+        inset 0 1px 1.5px rgba(255, 255, 255, 0.68),
+        inset 0 -1px 2px rgba(255, 255, 255, 0.18),
+        0 16px 36px -8px rgba(0, 0, 0, 0.95),
+        0 0 28px rgba(255, 255, 255, 0.12);
+    }
+
+    .liquid-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Вторичная кнопка Liquid Glass (дымчатая стеклянная капсула для высокой читаемости) */
+    .liquid-btn-ghost {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.625rem;
+      border-radius: 9999px;
+      background: rgba(9, 9, 13, 0.76);
+      backdrop-filter: blur(12px) saturate(140%);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.26),
+        0 8px 20px -8px rgba(0, 0, 0, 0.88);
+      color: #f4f4f5;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .liquid-btn-ghost:hover {
+      background: rgba(18, 18, 24, 0.86);
+      border-color: rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .liquid-btn-ghost:active {
+      transform: scale(0.98);
+    }
+
+    /* Затемненное дымчатое стекло Apple Liquid Glass для идеальной читаемости текста */
+    .glass-panel {
+      position: relative;
+      background: linear-gradient(
+        165deg,
+        rgba(15, 15, 20, 0.80) 0%,
+        rgba(8, 8, 11, 0.76) 48%,
+        rgba(6, 6, 9, 0.80) 52%,
+        rgba(13, 13, 18, 0.84) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.17);
+      box-shadow:
+        inset 0 1px 1px 0 rgba(255, 255, 255, 0.34),
+        inset 0 -1px 1px 0 rgba(255, 255, 255, 0.08),
+        0 20px 44px -14px rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      transition: border-color 0.35s ease, background 0.35s ease, box-shadow 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    /* Верхний зеркальный блик на стеклянных карточках */
+    .glass-panel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(
+        120% 65% at 15% 0%,
+        rgba(255, 255, 255, 0.07) 0%,
+        transparent 52%
+      );
+      pointer-events: none;
+    }
+
+    .glass-panel:hover {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: linear-gradient(
+        165deg,
+        rgba(19, 19, 25, 0.84) 0%,
+        rgba(10, 10, 14, 0.80) 48%,
+        rgba(8, 8, 12, 0.84) 52%,
+        rgba(17, 17, 23, 0.86) 100%
+      );
+      box-shadow:
+        inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.45),
+        inset 0 -1px 1px 0 rgba(255, 255, 255, 0.12),
+        0 24px 50px -14px rgba(0, 0, 0, 0.96);
+    }
+
+    /* Акцентная стеклянная карточка тарифа */
+    .glass-panel-featured {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: linear-gradient(
+        165deg,
+        rgba(21, 21, 28, 0.84) 0%,
+        rgba(10, 10, 14, 0.80) 48%,
+        rgba(8, 8, 12, 0.84) 52%,
+        rgba(19, 19, 25, 0.88) 100%
+      );
+    }
+
+    /* Затемненный стеклянный бейдж в стиле Liquid Glass */
+    .liquid-pill {
+      background: linear-gradient(
+        180deg,
+        rgba(17, 17, 23, 0.82) 0%,
+        rgba(8, 8, 11, 0.78) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.36),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+        0 8px 20px -6px rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+    }
+
+    /* Локальная защита читаемости открытого текста поверх проплывающего 3D-хрома */
+    .open-text-guard {
+      position: relative;
+      z-index: 2;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.95), 0 1px 3px rgba(0, 0, 0, 0.92);
+    }
+
+    .open-text-guard::before {
+      content: "";
+      position: absolute;
+      inset: -1.25rem -1.75rem;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(0, 0, 0, 0.78) 0%,
+        rgba(0, 0, 0, 0.44) 55%,
+        transparent 82%
+      );
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* Хромированный градиент текста */
+    .chrome-text {
+      background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 55%, #a1a1aa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 14px rgba(0, 0, 0, 0.9));
+    }
+
+    /* Контент виден сразу и плавно доезжает при скролле */
+    .reveal {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.will-reveal {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+
+    .reveal.will-reveal.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Кастомный скроллбар */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-white/20 selection:text-white">
+
+  <!-- Живое звездное небо на фоне -->
+  <canvas id="starfield-canvas" aria-hidden="true"></canvas>
+
+  <!-- Постоянный 3D-слой зеркального жидкого хрома, сопровождающий скролл -->
+  <div id="chrome-stage" aria-hidden="true">
+    <canvas id="chrome-canvas"></canvas>
+  </div>
+
+  <!-- Глобальная обертка для жесткой фиксации ширины вьюпорта на мобильных -->
+  <div class="relative w-full max-w-full overflow-x-hidden">
+
+  <!-- НАВИГАЦИЯ -->
+  <header class="fixed top-0 left-0 right-0 w-full max-w-full z-50 border-b border-white/[0.08] bg-black/75 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8">
+      <div class="flex items-center justify-between h-16 sm:h-20">
+        <!-- Логотип -->
+        <a href="#" class="flex items-center gap-3 group">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-b from-white via-zinc-300 to-zinc-600 p-[1px] shadow-[0_0_15px_rgba(255,255,255,0.15)]">
+            <div class="w-full h-full rounded-full bg-black flex items-center justify-center">
+              <div class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-zinc-400 to-white group-hover:scale-125 transition-transform duration-300"></div>
+            </div>
+          </div>
+          <span class="font-semibold tracking-[0.14em] text-white text-sm uppercase">KINETIC</span>
+        </a>
+
+        <!-- Меню -->
+        <nav class="hidden md:flex items-center gap-9 text-[13px] font-normal text-zinc-300">
+          <a href="#principles" class="hover:text-white transition-colors">Принципы</a>
+          <a href="#services" class="hover:text-white transition-colors">Направления</a>
+          <a href="#pricing" class="hover:text-white transition-colors">Стоимость</a>
+          <a href="#process" class="hover:text-white transition-colors">Этапы</a>
+        </nav>
+
+        <!-- Кнопка Liquid Glass -->
+        <div class="flex items-center gap-3">
+          <a href="#contact" class="liquid-btn px-5 py-2 text-[13px] font-medium">
+            <span>Оставить заявку</span>
+          </a>
+          <button type="button" id="mobile-menu-btn" aria-label="Меню" class="md:hidden p-2 rounded-full border border-white/10 text-zinc-300 hover:text-white bg-white/[0.03]">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Мобильное меню -->
+    <div id="mobile-menu" class="hidden md:hidden border-t border-white/[0.08] bg-black/95 backdrop-blur-2xl px-6 py-6 space-y-4">
+      <a href="#principles" class="block text-sm text-zinc-300 hover:text-white mobile-link">Принципы работы</a>
+      <a href="#services" class="block text-sm text-zinc-300 hover:text-white mobile-link">Направления</a>
+      <a href="#pricing" class="block text-sm text-zinc-300 hover:text-white mobile-link">Стоимость</a>
+      <a href="#process" class="block text-sm text-zinc-300 hover:text-white mobile-link">Этапы</a>
+      <div class="pt-2">
+        <a href="#contact" class="liquid-btn w-full py-3 text-sm font-medium mobile-link">
+          Обсудить задачу
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 w-full max-w-full overflow-x-hidden">
+
+    <!-- 1. HERO СЕКЦИЯ -->
+    <section class="relative min-h-[92vh] flex items-center pt-32 pb-24 sm:pt-40 sm:pb-32 px-5 sm:px-8 max-w-6xl mx-auto">
+      <div class="relative z-10 max-w-3xl">
+        <div class="liquid-pill inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full text-xs text-zinc-100 mb-8">
+          <span class="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_#ffffff]"></span>
+          <span>Запуск студии — скидка 40% на первые проекты</span>
+        </div>
+
+        <div class="open-text-guard">
+          <h1 class="text-4xl sm:text-6xl lg:text-[68px] font-semibold tracking-[-0.035em] leading-[1.05] text-white">
+            Сайты, в которых <br class="hidden sm:inline" />
+            <span class="chrome-text">форма усиливает смысл.</span>
+          </h1>
+
+          <p class="text-base sm:text-lg text-zinc-200 max-w-xl mt-7 leading-relaxed font-normal">
+            Проектируем и собираем быстрые сайты с чистым кодом и выверенной типографикой. Делаем с нуля под задачу, без шаблонных тем и лишнего шума.
+          </p>
+        </div>
+
+        <!-- Кнопки Liquid Glass -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 mt-10">
+          <a href="#contact" class="liquid-btn px-7 py-4 text-sm sm:text-[15px] font-medium">
+            <span>Обсудить проект</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-zinc-300"></i>
+          </a>
+          <a href="#pricing" class="liquid-btn-ghost px-7 py-4 text-sm sm:text-[15px] font-medium">
+            <span>Посмотреть тарифы</span>
+          </a>
+        </div>
+
+        <!-- Лаконичные показатели в капсуле Liquid Glass -->
+        <div class="glass-panel rounded-2xl p-5 sm:px-7 sm:py-5 mt-14 max-w-xl grid grid-cols-3 gap-4 sm:gap-8">
+          <div>
+            <div class="text-lg sm:text-2xl font-semibold text-white tracking-tight">от 5 дней</div>
+            <div class="text-xs text-zinc-300 mt-1">Срок разработки</div>
+          </div>
+          <div class="border-l border-white/15 pl-4 sm:pl-6">
+            <div class="text-lg sm:text-2xl font-semibold text-white tracking-tight">Figma + Code</div>
+            <div class="text-xs text-zinc-300 mt-1">Индивидуальная сборка</div>
+          </div>
+          <div class="border-l border-white/15 pl-4 sm:pl-6">
+            <div class="text-lg sm:text-2xl font-semibold text-white tracking-tight">−40%</div>
+            <div class="text-xs text-zinc-300 mt-1">Стартовый прайс</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. ПРИНЦИПЫ РАБОТЫ -->
+    <section id="principles" class="py-24 sm:py-28 px-5 sm:px-8 max-w-6xl mx-auto border-t border-white/[0.08]">
+      <div class="reveal open-text-guard max-w-2xl mb-14 sm:mb-16">
+        <div class="text-xs font-mono uppercase tracking-[0.2em] text-zinc-400 mb-3">01 / Подход</div>
+        <h2 class="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-white">
+          Открытые условия на старте
+        </h2>
+        <p class="text-zinc-200 mt-4 text-base leading-relaxed">
+          Мы собираем новое публичное портфолио команды, поэтому временно снизили стоимость разработки на 40%. Вы получаете проработанный продукт по стартовой цене.
+        </p>
+      </div>
+
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="glass-panel reveal rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-9 h-9 rounded-full bg-white/[0.05] border border-white/15 flex items-center justify-center text-white mb-6">
+              <i data-lucide="code-2" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-base font-medium text-white mb-2">Чистая верстка</h3>
+            <p class="text-sm text-zinc-300 leading-relaxed">
+              Пишем аккуратный код вручную. Страницы быстро загружаются на мобильных сетях и легко дорабатываются в будущем.
+            </p>
+          </div>
+          <div class="mt-8 text-[11px] font-mono text-zinc-400">Без тяжелых конструкторов</div>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-9 h-9 rounded-full bg-white/[0.05] border border-white/15 flex items-center justify-center text-white mb-6">
+              <i data-lucide="compass" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-base font-medium text-white mb-2">Внимание к деталям</h3>
+            <p class="text-sm text-zinc-300 leading-relaxed">
+              Выстраиваем сетку, отступы, плавную интерактивность и логичную структуру, чтобы сайт выглядел цельно.
+            </p>
+          </div>
+          <div class="mt-8 text-[11px] font-mono text-zinc-400">Индивидуальный дизайн</div>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-9 h-9 rounded-full bg-white/[0.05] border border-white/15 flex items-center justify-center text-white mb-6">
+              <i data-lucide="tag" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-base font-medium text-white mb-2">Сниженный прайс</h3>
+            <p class="text-sm text-zinc-300 leading-relaxed">
+              Делаем скидку 40% от стандартной оценки в обмен на возможность разместить готовый сайт в нашем портфолио.
+            </p>
+          </div>
+          <div class="mt-8 text-[11px] font-mono text-zinc-300">Ограниченный набор</div>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="w-9 h-9 rounded-full bg-white/[0.05] border border-white/15 flex items-center justify-center text-white mb-6">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-base font-medium text-white mb-2">Поэтапная оплата</h3>
+            <p class="text-sm text-zinc-300 leading-relaxed">
+              Фиксируем объем работ и сроки до старта. Прогресс сборки доступен по закрытой ссылке на каждом этапе.
+            </p>
+          </div>
+          <div class="mt-8 text-[11px] font-mono text-zinc-400">Оплата 50% / 50%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. НАПРАВЛЕНИЯ / УСЛУГИ -->
+    <section id="services" class="py-24 sm:py-28 px-5 sm:px-8 max-w-6xl mx-auto border-t border-white/[0.08]">
+      <div class="reveal open-text-guard flex flex-col md:flex-row md:items-end justify-between mb-14 sm:mb-16 gap-6">
+        <div>
+          <div class="text-xs font-mono uppercase tracking-[0.2em] text-zinc-400 mb-3">02 / Направления</div>
+          <h2 class="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-white">Что мы создаем</h2>
+        </div>
+        <p class="text-zinc-200 max-w-md text-sm sm:text-base">
+          Закрываем полный цикл запуска: от логики и прототипа до верстки, подключения аналитики и переноса на ваш домен.
+        </p>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-5">
+        <div class="glass-panel reveal rounded-2xl p-7 sm:p-9">
+          <div class="flex items-center justify-between mb-6">
+            <span class="text-xs font-mono text-zinc-400">01</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-zinc-400"></i>
+          </div>
+          <h3 class="text-xl font-medium text-white mb-3">Посадочные страницы (Landing Page)</h3>
+          <p class="text-sm text-zinc-300 leading-relaxed mb-6">
+            Сфокусированные одностраничные сайты для запуска рекламного трафика, презентации нового продукта или конкретной услуги.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs text-zinc-300">
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Проработка смыслов</span>
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Адаптив под iOS / Android</span>
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Заявки в Telegram</span>
+          </div>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-7 sm:p-9">
+          <div class="flex items-center justify-between mb-6">
+            <span class="text-xs font-mono text-zinc-400">02</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-zinc-400"></i>
+          </div>
+          <h3 class="text-xl font-medium text-white mb-3">Корпоративные сайты</h3>
+          <p class="text-sm text-zinc-300 leading-relaxed mb-6">
+            Многостраничные сайты компаний и студий с удобным управлением контентом, разделом услуг, портфолио и базовой SEO-подготовкой.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs text-zinc-300">
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Панель управления</span>
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">SEO-архитектура</span>
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Интеграция CRM</span>
+          </div>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-7 sm:p-9">
+          <div class="flex items-center justify-between mb-6">
+            <span class="text-xs font-mono text-zinc-400">03</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-zinc-400"></i>
+          </div>
+          <h3 class="text-xl font-medium text-white mb-3">Интернет-магазины</h3>
+          <p class="text-sm text-zinc-300 leading-relaxed mb-6">
+            Лаконичные онлайн-витрины с быстрой фильтрацией каталога, корзиной, подключением эквайринга и расчетом доставки.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs text-zinc-300">
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Онлайн-оплата</span>
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Умный каталог</span>
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Учет заказов</span>
+          </div>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-7 sm:p-9">
+          <div class="flex items-center justify-between mb-6">
+            <span class="text-xs font-mono text-zinc-400">04</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-zinc-400"></i>
+          </div>
+          <h3 class="text-xl font-medium text-white mb-3">Редизайн и обновление</h3>
+          <p class="text-sm text-zinc-300 leading-relaxed mb-6">
+            Пересоберем устаревший сайт: обновим визуальный язык, исправим мобильную версию, ускорим загрузку и повысим конверсию в обращение.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs text-zinc-300">
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Аудит интерфейса</span>
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Дизайн-система</span>
+            <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1]">Оптимизация кода</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ТАРИФЫ -->
+    <section id="pricing" class="py-24 sm:py-28 px-5 sm:px-8 max-w-6xl mx-auto border-t border-white/[0.08]">
+      <div class="reveal open-text-guard max-w-2xl mb-14 sm:mb-16">
+        <div class="text-xs font-mono uppercase tracking-[0.2em] text-zinc-400 mb-3">03 / Стоимость</div>
+        <h2 class="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-white">Стартовые тарифы со скидкой 40%</h2>
+        <p class="text-zinc-200 mt-4 text-base">
+          Цены снижены на период формирования портфолио. Фиксируем итоговую смету перед началом работы.
+        </p>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-6 items-stretch">
+        <!-- Тариф 1 -->
+        <div class="glass-panel reveal rounded-3xl p-7 sm:p-8 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-xs font-mono text-zinc-300 mb-5">
+              <span>СТАРТ</span>
+              <span>5–7 ДНЕЙ</span>
+            </div>
+            <h3 class="text-xl font-medium text-white">Лендинг под ключ</h3>
+            <p class="text-sm text-zinc-300 mt-2">Для быстрого запуска рекламы и презентации услуги.</p>
+
+            <div class="mt-7 pb-7 border-b border-white/[0.1]">
+              <div class="text-xs font-mono text-zinc-400 line-through">25 000 ₽</div>
+              <div class="text-3xl sm:text-4xl font-semibold text-white tracking-tight mt-1">от 15 000 ₽</div>
+            </div>
+
+            <ul class="mt-7 space-y-3.5 text-sm text-zinc-200">
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Индивидуальный дизайн до 7 смысловых блоков</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Полная адаптация под смартфоны и планшеты</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Настройка форм захвата и уведомлений в Telegram</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Подключение аналитики и перенос на домен</span>
+              </li>
+            </ul>
+          </div>
+
+          <button type="button" data-tariff="Лендинг под ключ (от 15 000 ₽)" class="select-tariff-btn liquid-btn-ghost w-full py-3.5 px-5 mt-9 text-sm font-medium">
+            <span>Выбрать тариф</span>
+          </button>
+        </div>
+
+        <!-- Тариф 2 (Акцентный) -->
+        <div class="glass-panel glass-panel-featured reveal rounded-3xl p-7 sm:p-8 flex flex-col justify-between relative">
+          <div>
+            <div class="flex items-center justify-between text-xs font-mono mb-5">
+              <span class="text-white px-2.5 py-0.5 rounded-full bg-white/12 border border-white/20">ОПТИМАЛЬНЫЙ</span>
+              <span class="text-zinc-300">10–14 ДНЕЙ</span>
+            </div>
+            <h3 class="text-xl font-medium text-white">Сайт для бизнеса</h3>
+            <p class="text-sm text-zinc-300 mt-2">Многостраничный сайт компании с системой управления.</p>
+
+            <div class="mt-7 pb-7 border-b border-white/[0.1]">
+              <div class="text-xs font-mono text-zinc-400 line-through">47 000 ₽</div>
+              <div class="text-3xl sm:text-4xl font-semibold text-white tracking-tight mt-1">от 28 000 ₽</div>
+            </div>
+
+            <ul class="mt-7 space-y-3.5 text-sm text-zinc-100">
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>До 7 уникальных страниц под структуру бизнеса</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Удобная CMS для самостоятельного редактирования</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Плавные анимации и проработанная типографика</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Базовая SEO-оптимизация и интеграция с CRM</span>
+              </li>
+            </ul>
+          </div>
+
+          <button type="button" data-tariff="Сайт для бизнеса (от 28 000 ₽)" class="select-tariff-btn liquid-btn w-full py-3.5 px-5 mt-9 text-sm font-medium">
+            <span>Выбрать тариф</span>
+          </button>
+        </div>
+
+        <!-- Тариф 3 -->
+        <div class="glass-panel reveal rounded-3xl p-7 sm:p-8 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-xs font-mono text-zinc-300 mb-5">
+              <span>E-COMMERCE</span>
+              <span>ОТ 14 ДНЕЙ</span>
+            </div>
+            <h3 class="text-xl font-medium text-white">Магазин / Сервис</h3>
+            <p class="text-sm text-zinc-300 mt-2">Каталог товаров, онлайн-оплата и индивидуальный функционал.</p>
+
+            <div class="mt-7 pb-7 border-b border-white/[0.1]">
+              <div class="text-xs font-mono text-zinc-400 line-through">75 000 ₽</div>
+              <div class="text-3xl sm:text-4xl font-semibold text-white tracking-tight mt-1">от 45 000 ₽</div>
+            </div>
+
+            <ul class="mt-7 space-y-3.5 text-sm text-zinc-200">
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Каталог с фильтрами, поиском и карточками товаров</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Корзина, оформление заказа и онлайн-эквайринг</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Подключение служб доставки и синхронизация с CRM</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="w-1.5 h-1.5 rounded-full bg-white mt-2 shrink-0"></span>
+                <span>Месяц технической поддержки после релиза</span>
+              </li>
+            </ul>
+          </div>
+
+          <button type="button" data-tariff="Магазин / Сервис (от 45 000 ₽)" class="select-tariff-btn liquid-btn-ghost w-full py-3.5 px-5 mt-9 text-sm font-medium">
+            <span>Выбрать тариф</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ЭТАПЫ РАБОТЫ -->
+    <section id="process" class="py-24 sm:py-28 px-5 sm:px-8 max-w-6xl mx-auto border-t border-white/[0.08]">
+      <div class="reveal open-text-guard max-w-2xl mb-14">
+        <div class="text-xs font-mono uppercase tracking-[0.2em] text-zinc-400 mb-3">04 / Процесс</div>
+        <h2 class="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-white">Как строится работа</h2>
+      </div>
+
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="glass-panel reveal rounded-2xl p-6">
+          <div class="text-xs font-mono text-zinc-400 mb-4">ШАГ 01</div>
+          <h3 class="text-base font-medium text-white mb-2">Знакомство и задача</h3>
+          <p class="text-sm text-zinc-300 leading-relaxed">
+            Короткий созвон или переписка. Разбираем специфику бизнеса, определяем структуру страниц и фиксируем бюджет.
+          </p>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-6">
+          <div class="text-xs font-mono text-zinc-400 mb-4">ШАГ 02</div>
+          <h3 class="text-base font-medium text-white mb-2">Дизайн-концепция</h3>
+          <p class="text-sm text-zinc-300 leading-relaxed">
+            Проектируем интерфейс в Figma. Показываем, как сайт будет выглядеть на десктопе и телефоне до начала верстки.
+          </p>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-6">
+          <div class="text-xs font-mono text-zinc-400 mb-4">ШАГ 03</div>
+          <h3 class="text-base font-medium text-white mb-2">Сборка и интеграции</h3>
+          <p class="text-sm text-zinc-300 leading-relaxed">
+            Переносим макет в чистый код, настраиваем плавную анимацию, формы обратной связи и базовую оптимизацию.
+          </p>
+        </div>
+
+        <div class="glass-panel reveal rounded-2xl p-6">
+          <div class="text-xs font-mono text-zinc-400 mb-4">ШАГ 04</div>
+          <h3 class="text-base font-medium text-white mb-2">Запуск проекта</h3>
+          <p class="text-sm text-zinc-300 leading-relaxed">
+            Тестируем каждую кнопку на разных экранах, подключаем SSL-сертификат, публикуем на домене и передаем доступы.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. ФОРМА ЗАЯВКИ -->
+    <section id="contact" class="py-24 sm:py-32 px-5 sm:px-8 max-w-6xl mx-auto border-t border-white/[0.08]">
+      <div class="glass-panel reveal rounded-3xl p-7 sm:p-12 lg:p-16 relative overflow-hidden">
+        <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-white/[0.03] blur-3xl"></div>
+
+        <div class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          <div class="lg:col-span-5 space-y-5">
+            <div class="text-xs font-mono uppercase tracking-[0.2em] text-zinc-400">05 / Заявка</div>
+            <h2 class="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-white">
+              Расскажите о вашем проекте
+            </h2>
+            <p class="text-zinc-300 text-sm sm:text-base leading-relaxed">
+              Оставьте контакт в Telegram, WhatsApp или номер телефона. Мы изучим задачу, предложим решение и закрепим стартовую скидку 40%.
+            </p>
+
+            <div class="pt-4 space-y-3 text-xs text-zinc-300">
+              <div class="flex items-center gap-2.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                <span>Отвечаем в течение дня в Telegram или по телефону</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                <span>Предварительная оценка сроков и стоимости бесплатно</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7">
+            <form id="lead-form" class="space-y-4" novalidate>
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="client-name" class="block text-xs text-zinc-300 mb-2">Имя *</label>
+                  <input
+                    type="text"
+                    id="client-name"
+                    name="name"
+                    required
+                    placeholder="Как к вам обращаться"
+                    class="w-full px-4 py-3.5 rounded-2xl bg-black/75 border border-white/[0.14] text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-white/40 transition-colors"
+                  />
+                  <p id="error-name" class="hidden text-xs text-zinc-200 mt-1.5">Укажите ваше имя</p>
+                </div>
+
+                <div>
+                  <label for="client-contact" class="block text-xs text-zinc-300 mb-2">Telegram, WhatsApp или телефон *</label>
+                  <input
+                    type="text"
+                    id="client-contact"
+                    name="contact"
+                    required
+                    placeholder="@username или +7 999 000-00-00"
+                    class="w-full px-4 py-3.5 rounded-2xl bg-black/75 border border-white/[0.14] text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-white/40 transition-colors"
+                  />
+                  <p id="error-contact" class="hidden text-xs text-zinc-200 mt-1.5">Оставьте контакт для связи</p>
+                </div>
+              </div>
+
+              <div>
+                <label for="tariff-select" class="block text-xs text-zinc-300 mb-2">Формат проекта</label>
+                <div class="relative">
+                  <select
+                    id="tariff-select"
+                    name="tariff"
+                    class="w-full appearance-none px-4 py-3.5 rounded-2xl bg-black/75 border border-white/[0.14] text-white text-sm focus:outline-none focus:border-white/40 transition-colors pr-10"
+                  >
+                    <option value="Лендинг под ключ (от 15 000 ₽)" class="bg-zinc-950">Лендинг под ключ — от 15 000 ₽ (−40%)</option>
+                    <option value="Сайт для бизнеса (от 28 000 ₽)" selected class="bg-zinc-950">Сайт для бизнеса — от 28 000 ₽ (−40%)</option>
+                    <option value="Магазин / Сервис (от 45 000 ₽)" class="bg-zinc-950">Магазин / Сервис — от 45 000 ₽ (−40%)</option>
+                    <option value="Редизайн текущего сайта" class="bg-zinc-950">Редизайн и обновление текущего сайта</option>
+                    <option value="Нужна консультация" class="bg-zinc-950">Пока не определился, нужна консультация</option>
+                  </select>
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-zinc-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+              </div>
+
+              <div>
+                <label for="project-task" class="block text-xs text-zinc-300 mb-2">О задаче (необязательно)</label>
+                <textarea
+                  id="project-task"
+                  name="task"
+                  rows="3"
+                  placeholder="Кратко опишите сферу бизнеса или прикрепите ссылку на примеры, которые нравятся..."
+                  class="w-full px-4 py-3.5 rounded-2xl bg-black/75 border border-white/[0.14] text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-white/40 transition-colors resize-none"
+                ></textarea>
+              </div>
+
+              <div class="pt-2">
+                <button type="submit" id="submit-btn" class="liquid-btn w-full py-4 px-6 text-sm sm:text-[15px] font-medium">
+                  <span id="submit-btn-text">Отправить заявку</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4 text-zinc-300"></i>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ФУТЕР -->
+  <footer class="relative z-10 border-t border-white/[0.08] bg-black/90 backdrop-blur-md py-12 px-5 sm:px-8">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+      <div class="flex items-center gap-3">
+        <span class="font-semibold tracking-[0.14em] text-white text-xs uppercase">KINETIC</span>
+        <span class="text-zinc-400 text-xs">© 2026</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-6 text-xs text-zinc-300">
+        <a href="https://t.me/" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Telegram</a>
+        <a href="mailto:hello@kinetic-studio.ru" class="hover:text-white transition-colors">hello@kinetic-studio.ru</a>
+      </div>
+    </div>
+  </footer>
+
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ -->
+  <div id="success-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-xl">
+    <div id="success-modal-box" class="w-full max-w-sm rounded-3xl bg-zinc-950 border border-white/15 p-7 text-center transform transition-all scale-95 opacity-0 shadow-2xl">
+      <div class="w-11 h-11 rounded-full bg-white/[0.06] border border-white/15 text-white flex items-center justify-center mx-auto mb-5">
+        <i data-lucide="check" class="w-5 h-5"></i>
+      </div>
+      <h3 class="text-xl font-medium text-white mb-2">Заявка отправлена</h3>
+      <p class="text-sm text-zinc-400 leading-relaxed mb-6">
+        Спасибо, <span id="modal-client-name" class="text-white"></span>. Мы свяжемся с вами по указанному контакту в ближайшее время.
+      </p>
+
+      <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.07] text-left text-xs space-y-1.5 mb-6 text-zinc-400">
+        <div>Тариф: <span id="modal-tariff" class="text-zinc-200"></span></div>
+        <div>Контакт: <span id="modal-contact" class="text-zinc-200"></span></div>
+      </div>
+
+      <button type="button" id="close-modal-btn" class="liquid-btn w-full py-3 px-5 text-sm font-medium">
+        Закрыть
+      </button>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (err) {
+        // Безопасно игнорируем ошибку иконок, чтобы страница оставалась полностью рабочей
+      }
+
+      // 0. Фотореалистичный зеркальный 3D-хром (Three.js + постоянный органический дрейф и скролл)
+      
+      (function initLiquidChrome() {
+        const canvas = document.getElementById('chrome-canvas');
+        if (!canvas || typeof THREE === 'undefined') return;
+
+        try {
+          const renderer = new THREE.WebGLRenderer({
+            canvas,
+            alpha: true,
+            antialias: true,
+            powerPreference: 'high-performance'
+          });
+
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.4;
+
+          const scene = new THREE.Scene();
+
+          const camera = new THREE.PerspectiveCamera(
+            36,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            100
+          );
+
+          camera.position.set(0, 0, 9.5);
+
+          // Студийное окружение для отражений хрома
+          const envCanvas = document.createElement('canvas');
+          envCanvas.width = 1024;
+          envCanvas.height = 512;
+
+          const ctx = envCanvas.getContext('2d');
+
+          ctx.fillStyle = '#030304';
+          ctx.fillRect(0, 0, 1024, 512);
+
+          const reflections = [
+            [0, 0, 190, 512, '#000000'],
+            [120, 0, 75, 512, '#ffffff'],
+            [260, 0, 80, 512, '#101014'],
+            [430, 0, 110, 512, '#ffffff'],
+            [590, 0, 90, 512, '#080808'],
+            [760, 0, 100, 512, '#ffffff'],
+            [930, 0, 94, 512, '#080808']
+          ];
+
+          reflections.forEach(([x, y, w, h, color]) => {
+            const gradient = ctx.createLinearGradient(x, y, x + w, y + h);
+            gradient.addColorStop(0, '#050505');
+            gradient.addColorStop(0.5, color);
+            gradient.addColorStop(1, '#080808');
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(x, y, w, h);
+          });
+
+          const envMap = new THREE.CanvasTexture(envCanvas);
+          envMap.mapping = THREE.EquirectangularReflectionMapping;
+          scene.environment = envMap;
+
+          // Материал зеркального металла
+          const chrome = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            metalness: 1,
+            roughness: 0.045,
+            envMapIntensity: 2
+          });
+
+          const darkChrome = new THREE.MeshStandardMaterial({
+            color: 0xbfc3ca,
+            metalness: 1,
+            roughness: 0.12,
+            envMapIntensity: 1.6
+          });
+
+          // Главная скульптура
+          const sculpture = new THREE.Group();
+          scene.add(sculpture);
+
+          // Центральная органическая форма
+          const mainKnot = new THREE.Mesh(
+            new THREE.TorusKnotGeometry(1.25, 0.38, 260, 48, 2, 3),
+            chrome
+          );
+
+          sculpture.add(mainKnot);
+
+          // Дополнительная переплетённая форма
+          const secondKnot = new THREE.Mesh(
+            new THREE.TorusKnotGeometry(0.95, 0.19, 220, 32, 3, 5),
+            darkChrome
+          );
+
+          secondKnot.rotation.set(1.1, 0.4, 0.8);
+          sculpture.add(secondKnot);
+
+          // Орбитальные кольца
+          const rings = [];
+
+          const ringConfigs = [
+            {
+              radius: 2.05,
+              tube: 0.045,
+              rotation: [1.2, 0.4, 0.2]
+            },
+            {
+              radius: 1.8,
+              tube: 0.065,
+              rotation: [0.3, 1.1, 1.0]
+            },
+            {
+              radius: 2.3,
+              tube: 0.025,
+              rotation: [1.5, 0.1, 0.8]
+            }
+          ];
+
+          ringConfigs.forEach(config => {
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(
+                config.radius,
+                config.tube,
+                24,
+                180
+              ),
+              chrome
+            );
+
+            ring.rotation.set(...config.rotation);
+            sculpture.add(ring);
+            rings.push(ring);
+          });
+
+          // Парящие металлические капли
+          const drops = [];
+
+          const dropConfigs = [
+            [-1.8, 1.35, 0.5, 0.19],
+            [1.8, -1.3, 0.3, 0.25],
+            [1.5, 1.65, -0.5, 0.14],
+            [-1.5, -1.55, 0.4, 0.17],
+            [0.2, 2.1, -0.7, 0.12],
+            [2.1, 0.4, 0.2, 0.1]
+          ];
+
+          const sphereGeometry = new THREE.SphereGeometry(1, 48, 48);
+
+          dropConfigs.forEach((config, index) => {
+            const mesh = new THREE.Mesh(
+              sphereGeometry,
+              index % 2 ? chrome : darkChrome
+            );
+
+            mesh.position.set(config[0], config[1], config[2]);
+            mesh.scale.setScalar(config[3]);
+
+            sculpture.add(mesh);
+
+            drops.push({
+              mesh,
+              base: mesh.position.clone(),
+              speed: 0.6 + index * 0.15,
+              offset: index * 1.4
+            });
+          });
+
+          // Свет
+          const lights = [
+            [5, 7, 6, 2.8],
+            [-6, -4, 5, 2.1],
+            [0, 6, -5, 2.4],
+            [4, -5, -4, 1.5]
+          ];
+
+          lights.forEach(([x, y, z, intensity]) => {
+            const light = new THREE.DirectionalLight(
+              0xffffff,
+              intensity
+            );
+
+            light.position.set(x, y, z);
+            scene.add(light);
+          });
+
+          const ambient = new THREE.AmbientLight(0xffffff, 0.25);
+          scene.add(ambient);
+
+          // Состояния композиции по секциям
+          const sections = [
+            {
+              id: 'hero',
+              x: 2.0, y: 0.1, z: 0,
+              scale: 1.0,
+              rx: 0.2, ry: 0, rz: 0.1,
+              camera: 9.5
+            },
+            {
+              id: 'principles',
+              x: -2.0, y: -0.2, z: -0.2,
+              scale: 0.82,
+              rx: 1.0, ry: 1.4, rz: 0.4,
+              camera: 10.2
+            },
+            {
+              id: 'services',
+              x: 2.1, y: 0.2, z: -0.3,
+              scale: 0.95,
+              rx: 1.8, ry: 2.5, rz: 0.7,
+              camera: 9.4
+            },
+            {
+              id: 'pricing',
+              x: -2.0, y: 0, z: -0.5,
+              scale: 0.78,
+              rx: 2.5, ry: 3.8, rz: 1.0,
+              camera: 10.5
+            },
+            {
+              id: 'process',
+              x: 2.0, y: -0.2, z: -0.2,
+              scale: 0.9,
+              rx: 3.3, ry: 4.7, rz: 1.4,
+              camera: 9.8
+            },
+            {
+              id: 'contact',
+              x: 0.8, y: 0.1, z: -0.7,
+              scale: 0.7,
+              rx: 4.2, ry: 5.8, rz: 1.8,
+              camera: 11
+            }
+          ];
+
+          // Нормализуем позиции секций относительно всей страницы
+          function getSectionProgress() {
+            const maxScroll = Math.max(
+              document.documentElement.scrollHeight - window.innerHeight,
+              1
+            );
+
+            return sections.map(section => {
+              const element = document.getElementById(section.id);
+
+              if (!element) return 0;
+
+              return THREE.MathUtils.clamp(
+                (element.offsetTop - 100) / maxScroll,
+                0,
+                1
+              );
+            });
+          }
+
+          let sectionPositions = [];
+
+          function updateSections() {
+            sectionPositions = getSectionProgress();
+          }
+
+          window.addEventListener('resize', updateSections);
+          window.addEventListener('load', updateSections);
+
+          updateSections();
+
+          // Скролл и мышь
+          let scrollTarget = 0;
+          let scrollCurrent = 0;
+
+          let mouseX = 0;
+          let mouseY = 0;
+
+          let currentMouseX = 0;
+          let currentMouseY = 0;
+
+          window.addEventListener('scroll', () => {
+            const maxScroll = Math.max(
+              document.documentElement.scrollHeight - window.innerHeight,
+              1
+            );
+
+            scrollTarget = window.scrollY / maxScroll;
+          }, { passive: true });
+
+          window.addEventListener('mousemove', event => {
+            mouseX = (event.clientX / window.innerWidth - 0.5) * 2;
+            mouseY = (event.clientY / window.innerHeight - 0.5) * 2;
+          });
+
+          // Адаптивность
+          function resize() {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+
+            renderer.setSize(width, height, false);
+
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+
+            updateSections();
+          }
+
+          window.addEventListener('resize', resize);
+          resize();
+
+          // Интерполяция состояний
+          function getState(progress) {
+            let index = 0;
+
+            for (let i = 0; i < sectionPositions.length - 1; i++) {
+              if (progress >= sectionPositions[i]) {
+                index = i;
+              }
+            }
+
+            const next = Math.min(index + 1, sections.length - 1);
+
+            const start = sectionPositions[index] || 0;
+            const end = sectionPositions[next] || 1;
+
+            const raw = end === start
+              ? 0
+              : THREE.MathUtils.clamp(
+                  (progress - start) / (end - start),
+                  0,
+                  1
+                );
+
+            // Плавное ускорение и замедление
+            const t = raw * raw * (3 - 2 * raw);
+
+            const a = sections[index];
+            const b = sections[next];
+
+            const result = {};
+
+            Object.keys(a).forEach(key => {
+              if (key === 'id') return;
+
+              result[key] = THREE.MathUtils.lerp(
+                a[key],
+                b[key],
+                t
+              );
+            });
+
+            return result;
+          }
+
+          const clock = new THREE.Clock();
+
+          // Анимационный цикл
+          function animate() {
+            requestAnimationFrame(animate);
+
+            const time = clock.getElapsedTime();
+
+            scrollCurrent += (scrollTarget - scrollCurrent) * 0.055;
+
+            currentMouseX += (mouseX - currentMouseX) * 0.035;
+            currentMouseY += (mouseY - currentMouseY) * 0.035;
+
+            const state = getState(scrollCurrent);
+
+            const mobile = window.innerWidth < 768;
+
+            // На телефонах скульптура компактнее
+            const mobileScale = mobile ? 0.65 : 1;
+
+            sculpture.position.x = mobile
+              ? 0
+              : state.x + currentMouseX * 0.18;
+
+            sculpture.position.y =
+              state.y - currentMouseY * 0.15 +
+              Math.sin(time * 0.45) * 0.08;
+
+            sculpture.position.z = state.z;
+
+            const targetScale = state.scale * mobileScale;
+
+            sculpture.scale.lerp(
+              new THREE.Vector3(targetScale, targetScale, targetScale),
+              0.045
+            );
+
+            // Основное вращение зависит от прокрутки
+            sculpture.rotation.x +=
+              ((state.rx + currentMouseY * 0.2 +
+                Math.sin(time * 0.3) * 0.08) -
+                sculpture.rotation.x) * 0.035;
+
+            sculpture.rotation.y +=
+              ((state.ry + currentMouseX * 0.3 +
+                time * 0.045) -
+                sculpture.rotation.y) * 0.035;
+
+            sculpture.rotation.z +=
+              ((state.rz + Math.sin(time * 0.25) * 0.1) -
+                sculpture.rotation.z) * 0.035;
+
+            // Кольца имеют собственную скорость вращения
+            rings.forEach((ring, index) => {
+              ring.rotation.z += 0.0015 * (index + 1);
+              ring.rotation.x += 0.0007 * (index + 1);
+            });
+
+            // Капли плавают вокруг скульптуры
+            drops.forEach(drop => {
+              const t = time * drop.speed + drop.offset;
+
+              drop.mesh.position.x =
+                drop.base.x + Math.cos(t) * 0.13;
+
+              drop.mesh.position.y =
+                drop.base.y + Math.sin(t) * 0.18;
+
+              drop.mesh.position.z =
+                drop.base.z + Math.cos(t * 0.7) * 0.08;
+            });
+
+            // Камера также меняется по скроллу
+            camera.position.z +=
+              ((mobile ? state.camera + 2 : state.camera) -
+                camera.position.z) * 0.035;
+
+            camera.position.x +=
+              (currentMouseX * 0.12 - camera.position.x) * 0.025;
+
+            camera.position.y +=
+              (-currentMouseY * 0.08 - camera.position.y) * 0.025;
+
+            camera.lookAt(0, 0, 0);
+
+            renderer.render(scene, camera);
+          }
+
+          animate();
+
+          // Учитываем изменение размеров документа после загрузки
+          if ('ResizeObserver' in window) {
+            const observer = new ResizeObserver(updateSections);
+            observer.observe(document.body);
+          }
+
+          // Сохраняем адаптивность при изменении ориентации
+          window.addEventListener('orientationchange', resize);
+
+        } catch (error) {
+          console.error('Chrome scene error:', error);
+
+          const stage = document.getElementById('chrome-stage');
+          if (stage) stage.style.display = 'none';
+        }
+      })();
+
+      // 1. Деликатные мерцающие звездочки на чисто черном фоне
+      (function initStarfield() {
+        const canvas = document.getElementById('starfield-canvas');
+        if (!canvas || typeof canvas.getContext !== 'function') return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        let stars = [];
+        let width = 0;
+        let height = 0;
+
+        function initStars() {
+          width = canvas.width = Math.max(window.innerWidth, 1);
+          height = canvas.height = Math.max(window.innerHeight, 1);
+          const starCount = Math.min(Math.floor((width * height) / 14500), 105);
+          stars = [];
+          for (let i = 0; i < starCount; i++) {
+            stars.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              radius: Math.random() * 1.45 + 0.45,
+              baseAlpha: Math.random() * 0.65 + 0.2,
+              phase: Math.random() * Math.PI * 2,
+              speed: Math.random() * 0.018 + 0.006,
+              isCross: Math.random() > 0.82
+            });
+          }
+        }
+
+        function renderStars() {
+          ctx.clearRect(0, 0, width, height);
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            s.phase += s.speed;
+            const alpha = s.baseAlpha * (0.45 + 0.55 * Math.sin(s.phase));
+
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')';
+            ctx.fill();
+
+            if (s.isCross && alpha > 0.35) {
+              ctx.strokeStyle = 'rgba(255, 255, 255, ' + (alpha * 0.5).toFixed(3) + ')';
+              ctx.lineWidth = 0.75;
+              const len = s.radius * 4.8;
+              ctx.beginPath();
+              ctx.moveTo(s.x - len, s.y);
+              ctx.lineTo(s.x + len, s.y);
+              ctx.moveTo(s.x, s.y - len);
+              ctx.lineTo(s.x, s.y + len);
+              ctx.stroke();
+            }
+          }
+          requestAnimationFrame(renderStars);
+        }
+
+        window.addEventListener('resize', initStars);
+        initStars();
+        renderStars();
+      })();
+
+      // 2. Плавный скролл по якорным ссылкам
+      document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+          const targetId = this.getAttribute('href');
+          if (targetId && targetId.length > 1) {
+            const targetEl = document.querySelector(targetId);
+            if (targetEl) {
+              e.preventDefault();
+              targetEl.scrollIntoView({ behavior: 'smooth' });
+            }
+          }
+        });
+      });
+
+      // 3. Мобильное меню
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+      const mobileLinks = document.querySelectorAll('.mobile-link');
+
+      if (mobileMenuBtn && mobileMenu) {
+        mobileMenuBtn.addEventListener('click', () => {
+          mobileMenu.classList.toggle('hidden');
+        });
+      }
+
+      mobileLinks.forEach(link => {
+        link.addEventListener('click', () => {
+          if (mobileMenu) mobileMenu.classList.add('hidden');
+        });
+      });
+
+      // 4. Выбор тарифа с переходом к форме
+      const tariffButtons = document.querySelectorAll('.select-tariff-btn');
+      const tariffSelect = document.getElementById('tariff-select');
+      const contactSection = document.getElementById('contact');
+      const nameInput = document.getElementById('client-name');
+
+      tariffButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const selectedTariff = btn.getAttribute('data-tariff');
+          if (selectedTariff && tariffSelect) {
+            tariffSelect.value = selectedTariff;
+            tariffSelect.classList.add('border-white/50');
+            setTimeout(() => {
+              tariffSelect.classList.remove('border-white/50');
+            }, 1500);
+          }
+          if (contactSection) {
+            contactSection.scrollIntoView({ behavior: 'smooth' });
+          }
+          if (nameInput) {
+            setTimeout(() => nameInput.focus(), 600);
+          }
+        });
+      });
+
+      // 5. Плавное появление блоков при прокрутке с гарантией видимости
+      const revealElements = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        const revealObserver = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('active');
+              revealObserver.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.08 });
+
+        revealElements.forEach(el => {
+          const rect = el.getBoundingClientRect();
+          if (rect.top < window.innerHeight * 0.95) {
+            el.classList.add('active');
+          } else {
+            el.classList.add('will-reveal');
+            revealObserver.observe(el);
+          }
+        });
+      }
+
+      // 6. Валидация и отправка формы
+      const leadForm = document.getElementById('lead-form');
+      const contactInput = document.getElementById('client-contact');
+      const errorName = document.getElementById('error-name');
+      const errorContact = document.getElementById('error-contact');
+      const submitBtn = document.getElementById('submit-btn');
+      const submitBtnText = document.getElementById('submit-btn-text');
+
+      const successModal = document.getElementById('success-modal');
+      const successModalBox = document.getElementById('success-modal-box');
+      const closeModalBtn = document.getElementById('close-modal-btn');
+
+      function openSuccessModal(name, contact, tariff) {
+        if (!successModal || !successModalBox) return;
+        const nameEl = document.getElementById('modal-client-name');
+        const tariffEl = document.getElementById('modal-tariff');
+        const contactEl = document.getElementById('modal-contact');
+        if (nameEl) nameEl.textContent = name;
+        if (tariffEl) tariffEl.textContent = tariff;
+        if (contactEl) contactEl.textContent = contact;
+
+        successModal.classList.remove('hidden');
+        successModal.classList.add('flex');
+        requestAnimationFrame(() => {
+          successModalBox.classList.remove('scale-95', 'opacity-0');
+          successModalBox.classList.add('scale-100', 'opacity-100');
+        });
+      }
+
+      function closeSuccessModal() {
+        if (!successModal || !successModalBox) return;
+        successModalBox.classList.remove('scale-100', 'opacity-100');
+        successModalBox.classList.add('scale-95', 'opacity-0');
+        setTimeout(() => {
+          successModal.classList.add('hidden');
+          successModal.classList.remove('flex');
+        }, 200);
+      }
+
+      if (closeModalBtn) {
+        closeModalBtn.addEventListener('click', closeSuccessModal);
+      }
+      if (successModal) {
+        successModal.addEventListener('click', (e) => {
+          if (e.target === successModal) closeSuccessModal();
+        });
+      }
+
+      if (leadForm) {
+        leadForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+
+          const nameVal = nameInput ? nameInput.value.trim() : '';
+          const contactVal = contactInput ? contactInput.value.trim() : '';
+          const tariffVal = tariffSelect ? tariffSelect.value : '';
+
+          let isValid = true;
+
+          if (nameVal.length < 2) {
+            if (errorName) errorName.classList.remove('hidden');
+            if (nameInput) nameInput.classList.add('border-white/45');
+            isValid = false;
+          } else {
+            if (errorName) errorName.classList.add('hidden');
+            if (nameInput) nameInput.classList.remove('border-white/45');
+          }
+
+          if (contactVal.length < 3) {
+            if (errorContact) errorContact.classList.remove('hidden');
+            if (contactInput) contactInput.classList.add('border-white/45');
+            isValid = false;
+          } else {
+            if (errorContact) errorContact.classList.add('hidden');
+            if (contactInput) contactInput.classList.remove('border-white/45');
+          }
+
+          if (!isValid) return;
+
+          if (submitBtn) submitBtn.disabled = true;
+          if (submitBtnText) submitBtnText.textContent = 'Отправка...';
+
+          setTimeout(() => {
+            if (submitBtn) submitBtn.disabled = false;
+            if (submitBtnText) submitBtnText.textContent = 'Отправить заявку';
+            openSuccessModal(nameVal, contactVal, tariffVal);
+            leadForm.reset();
+          }, 550);
+        });
+      }
+    });
+  </script>
+</body>
+</html>
